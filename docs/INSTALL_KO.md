@@ -2,15 +2,15 @@
 
 ## 실행 ZIP
 
-대상은 Windows 11 x64, 일반 사용자 계정입니다. 공개 저장소는 [sebia1993/aruba-client-live-tracker-](https://github.com/sebia1993/aruba-client-live-tracker-)입니다. [Releases](https://github.com/sebia1993/aruba-client-live-tracker-/releases)에서 게시된 버전의 실행 ZIP과 SHA-256, LGPL 대응 소스 ZIP을 받습니다. 이름 끝 하이픈을 포함합니다. 게시 여부는 [검증 기록](BUILD_VALIDATION_KO.md)을 확인하십시오.
+대상은 Windows 11 x64, 일반 사용자 계정입니다. 공개 저장소는 [sebia1993/aruba-client-live-tracker-](https://github.com/sebia1993/aruba-client-live-tracker-)입니다. [Releases](https://github.com/sebia1993/aruba-client-live-tracker-/releases)에서 게시된 버전의 실행 ZIP과 SHA-256, LGPL 대응 소스 ZIP을 받습니다. 이름 끝 하이픈을 포함합니다. 배포 자산과 버전은 릴리스 페이지에서 확인하십시오.
 
 ZIP 전체를 사용자 문서 폴더 등에 풀고 `ArubaClientLiveTracker/ArubaClientLiveTracker.exe`를 실행합니다. `_internal`, `LICENSES`, `docs`를 삭제하거나 EXE만 복사하지 마십시오. Python 설치와 관리자 권한은 필요하지 않습니다. 서명되지 않은 파일이므로 SmartScreen 경고 시 출처와 SHA-256을 확인하고 조직 정책을 따릅니다.
 
 ```powershell
-Get-FileHash .\ArubaClientLiveTracker_v0.3.8_windows_x64.zip -Algorithm SHA256
+Get-FileHash .\ArubaClientLiveTracker_v0.3.9_windows_x64.zip -Algorithm SHA256
 ```
 
-`.sha256`와 비교하십시오. 자동 생성 `Source code (zip)`은 실행 배포가 아닙니다. `ArubaClientLiveTracker_v0.3.8_third_party_sources.zip`은 LGPL 대응 소스로 실행 ZIP과 함께 보관·재배포합니다. 애플리케이션 코드·테스트·워크플로·빌드 스크립트는 실행 ZIP의 `SOURCE`에도 들어 있습니다.
+`.sha256`와 비교하십시오. 자동 생성 `Source code (zip)`은 실행 배포가 아닙니다. `ArubaClientLiveTracker_v0.3.9_third_party_sources.zip`은 LGPL 대응 소스로 실행 ZIP과 함께 보관·재배포합니다. 애플리케이션 코드·테스트·워크플로·빌드 스크립트는 실행 ZIP의 `SOURCE`에도 들어 있습니다.
 
 ## 첫 실행
 
@@ -32,7 +32,7 @@ Git, Windows x64 Python 3.12 및 Windows PowerShell 5.1 또는 PowerShell 7에�
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pwsh -File build_windows.ps1 -Version 0.3.8
+pwsh -File build_windows.ps1 -Version 0.3.9
 ```
 
 스크립트는 버전 일치, 고정 의존성 설치·공지 검사, pytest, ruff, onedir 패키징, 라이선스 수집, 실제 EXE의 단일/10대 데모 스모크를 확인한 뒤 실행 ZIP·대응 소스 ZIP·각 SHA-256을 만듭니다. 실패하면 중단합니다. 각 EXE 실행은 90초로 제한되며 결과 JSON과 pytest JUnit XML은 `dist/validation` 및 실행 ZIP의 `validation`에 보관합니다. CI의 운영체제별 JUnit도 아티팩트로 남깁니다. Qt offscreen 검증은 Windows 11 실기 화면 검증과 다릅니다.
@@ -41,20 +41,12 @@ pwsh -File build_windows.ps1 -Version 0.3.8
 
 ## 저장소와 릴리스 게시
 
-원격 저장소는 이미 존재합니다. 유지보수자는 원격 이력과 CI 결과를 확인한 뒤 일반 푸시와 태그로 게시합니다. 기존 저장소를 재생성하거나 강제 푸시하지 않습니다.
+v0.3.9는 `main`에 반영된 커밋의 Ubuntu와 Windows 검증이 모두 성공하면 같은 실행에서 만든 Windows ZIP 두 개와 각 SHA-256 파일을 게시합니다. 기존 태그가 있으면 다시 게시하지 않습니다. PR과 수동 CI 실행에서는 게시하지 않습니다.
 
 ```powershell
-git remote -v
-git push -u origin main
-gh run list --repo sebia1993/aruba-client-live-tracker-
-# CI 성공을 확인한 뒤 태그를 게시합니다.
-git tag v0.3.8
-git push origin v0.3.8
-gh run list --repo sebia1993/aruba-client-live-tracker- --workflow release.yml
-gh release view v0.3.8 --repo sebia1993/aruba-client-live-tracker-
+gh run list --repo sebia1993/aruba-client-live-tracker- --workflow ci.yml
+gh release view v0.3.9 --repo sebia1993/aruba-client-live-tracker-
 ```
-
-`origin` 주소는 `https://github.com/sebia1993/aruba-client-live-tracker-.git`입니다. CI의 Windows 빌드와 태그 릴리스는 GitHub Actions를 우선 사용합니다. 수동 워크플로 실행은 아티팩트만 만들고, 버전 태그 실행은 검증 후 Release를 게시하도록 구성했습니다. v0.3.8 페이지는 게시 후 `https://github.com/sebia1993/aruba-client-live-tracker-/releases/tag/v0.3.8`입니다. Actions/Release의 실제 성공 여부는 실행 기록으로 확인합니다.
 
 ## 실행 버전 확인과 복구
 
