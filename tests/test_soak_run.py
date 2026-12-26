@@ -78,6 +78,63 @@ def test_soak_reports_heartbeat_stall_instead_of_counting_suspended_time(qtbot, 
     window.close()
 
 
+@pytest.mark.parametrize(('pending', 'closed', 'reason'), [
+    (False, False, 'SOAK_TARGETS_CHANGED'),
+    (True, False, 'SOAK_INTERRUPTED'),
+    (True, True, 'SOAK_INTERRUPTED'),
+])
+def test_heartbeat_during_close_preserves_interruption_reason(
+        qtbot, tmp_path, pending, closed, reason):
+    from aruba_client_live_tracker.soak import SoakMonitor
+    from aruba_client_live_tracker.ui import MainWindow
+    window = MainWindow(data_path=tmp_path / 'data', demo=True, multi=True)
+    qtbot.addWidget(window)
+    outcomes = []
+    monitor = SoakMonitor(window, 10, tmp_path / 'result.json',
+                          lambda *values: outcomes.append(values))
+    # Simulate a timeout already queued when Qt accepted or deferred the close.
+    if closed:
+        assert window.close() and window._closed
+    window.pending_close = pending
+    monitor.tick()
+    monitor.tick()
+    assert len(outcomes) == 1
+    assert outcomes[0][0] == 9
+    assert outcomes[0][1].startswith(reason)
+
+
+def test_quitting_before_idle_callback_still_records_interruption(tmp_path):
+    code = '''
+import sys
+from unittest.mock import patch
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+from aruba_client_live_tracker import main
+from aruba_client_live_tracker.soak import SoakMonitor
+
+def start(monitor):
+    def close_while_busy():
+        window = monitor.window
+        with patch.object(type(window.coordinator), 'busy', property(lambda self: True)):
+            assert not window.close() and window.pending_close
+            monitor.tick()
+        # The event loop can return before finish() retries its idle check.
+        QApplication.instance().exit(0)
+    QTimer.singleShot(100, close_while_busy)
+
+SoakMonitor.start = start
+raise SystemExit(main.main(['--multi-demo', '--soak-seconds', '10', '--data-dir', sys.argv[1],
+                           '--smoke-result', sys.argv[2]]))
+'''
+    output = tmp_path / 'result.json'
+    result = subprocess.run([sys.executable, '-c', code, str(tmp_path / 'data'), str(output)],
+                            capture_output=True, text=True, encoding='utf-8', timeout=15,
+                            env=dict(os.environ, QT_QPA_PLATFORM='offscreen', PYTHONUTF8='1'))
+    assert result.returncode == 9, result.stderr
+    saved = json.loads(output.read_text(encoding='utf-8'))
+    assert not saved['success'] and saved['reason'].startswith('SOAK_INTERRUPTED')
+
+
 def test_early_window_close_cannot_pass_timed_soak(tmp_path):
     code = '''
 import sys
