@@ -122,6 +122,11 @@ class SoakMonitor:
     def tick(self):
         if self.done:
             return
+        # A timeout may already be queued when Qt stops the targets on close.
+        # Report the interruption before checking their now-stopped state.
+        if self.window.pending_close or self.window._closed:
+            self.complete(9, 'SOAK_INTERRUPTED: run ended before the requested duration')
+            return
         now = self.clock()
         self.max_gap = max(self.max_gap, now - self.last_heartbeat)
         self.last_heartbeat = now

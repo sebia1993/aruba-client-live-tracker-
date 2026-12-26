@@ -202,9 +202,6 @@ class RecoveryRig:
 
 @pytest.fixture
 def rig(tmp_path, monkeypatch):
-    # Bound a deliberately silent reused channel without changing initial
-    # connection budget, parser behavior, collection cadence or production code.
-    monkeypatch.setattr("aruba_client_live_tracker.ssh.COMMAND_TIMEOUT", 0.5)
     getaddrinfo = socket.getaddrinfo
 
     def loopback_only(host, port, *args, **kwargs):
@@ -307,7 +304,22 @@ def test_recovery_teardown_assertion_still_closes_database_and_servers(
 
 
 @pytest.mark.parametrize("fault", ["disconnect", "silent", "server_restart"])
-def test_twenty_fault_recovery_rounds_preserve_healthy_client_and_bounded_resources(rig, fault):
+def test_twenty_fault_recovery_rounds_preserve_healthy_client_and_bounded_resources(rig, fault, monkeypatch):
+    if fault == "silent":
+        # Bound only the request whose reply FaultSSH deliberately withholds.
+        # Healthy polls, cancellation and reconnects retain their normal budgets.
+        runner = rig.pool.for_owner(rig.failing)
+        run = runner.run
+
+        def run_with_silent_deadline(device, command, cancel=None, deadline=None):
+            if (device.port == rig.bad.port and rig.bad.fault == "silent"
+                    and command.startswith("show user-table mac")):
+                limit = time.monotonic() + 0.5
+                deadline = limit if deadline is None else min(deadline, limit)
+            return run(device, command, cancel=cancel, deadline=deadline)
+
+        monkeypatch.setattr(runner, "run", run_with_silent_deadline)
+
     context = rig.manager.contexts[rig.failing]
     session = context.session_id
     healthy_auths = [server.auth_attempts for server in rig.servers[2:]]

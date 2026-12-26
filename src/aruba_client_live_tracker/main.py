@@ -65,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         window.resize(1500, 1700)
     window.show()
     completed = False
+    exit_ready = False
     metrics = {}
 
     def finish(code: int, reason: str):
@@ -72,9 +73,10 @@ def main(argv: list[str] | None = None) -> int:
         if completed:
             return
         completed = True
-        window.stop_all()
+        if not window._closed and not window.pending_close:
+            window.stop_all()
         def exit_when_idle():
-            nonlocal code, reason
+            nonlocal code, reason, exit_ready
             if window.coordinator.busy:
                 QTimer.singleShot(25, exit_when_idle)
                 return
@@ -89,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
                     code, reason = 9, 'SOAK_DB_VERIFICATION_FAILED'
             if not write_result(code, reason, metrics):
                 code = 7
+            exit_ready = True
             app.exit(code)
         exit_when_idle()
 
@@ -171,7 +174,8 @@ def main(argv: list[str] | None = None) -> int:
                 QTimer.singleShot(200, lambda: window.grab().save(str(args.screenshot), "PNG"))
             window.poll_applied.connect(snapshot)
     result = app.exec()
-    if args.soak_seconds and not completed:
+    # Qt may leave its event loop between the close request and the idle retry.
+    if args.soak_seconds and not exit_ready:
         metrics.update(soak.snapshot())
         write_result(9, 'SOAK_INTERRUPTED: run ended before the requested duration', metrics)
         result = 9
