@@ -73,3 +73,48 @@ jobs:
             dist/ArubaClientLiveTracker_v*.zip
             dist/*.sha256
           if-no-files-found: error
+
+  publish-039:
+    name: Publish v0.3.9 from verified Windows artifacts
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sebia1993/aruba-client-live-tracker-'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency: release-v0.3.9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check version and preserve existing tags
+        id: version
+        shell: bash
+        run: |
+          if grep -Fxq 'version = "0.3.9"' pyproject.toml && ! git show-ref --verify --quiet refs/tags/v0.3.9; then
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.publish == 'true'
+        with:
+          name: windows-x64
+          path: dist
+      - name: Verify both archives and publish the tested commit
+        if: steps.version.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          assets=()
+          for kind in windows_x64 third_party_sources; do
+            archive="ArubaClientLiveTracker_v0.3.9_${kind}.zip"
+            test -s "$archive"
+            sha256sum "$archive" | diff - "$archive.sha256"
+            assets+=("$archive" "$archive.sha256")
+          done
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release create v0.3.9 "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'Aruba Client Live Tracker 0.3.9' --notes-file ../docs/RELEASE_NOTES_KO.md --latest
